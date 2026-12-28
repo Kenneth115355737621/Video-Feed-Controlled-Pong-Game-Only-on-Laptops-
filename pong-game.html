@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motion-Controlled Pong</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            text-align: center;
+            margin: 20px 0;
+            width: 100%;
+            max-width: 800px;
+            padding: 15px;
+            border-radius: 15px;
+            background: rgba(20, 30, 60, 0.5);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 15px rgba(0, 200, 255, 0.8);
+            background: linear-gradient(to right, #4facfe, #00f2fe);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 1px;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #a0d2ff;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+        
+        .game-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 25px;
+            width: 100%;
+            max-width: 1000px;
+            margin-bottom: 30px;
+        }
+        
+        .canvas-container {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            background: #0c1427;
+            border: 3px solid #2a3a6d;
+            width: 600px;
+            height: 400px;
+        }
+        
+        #gameCanvas {
+            background: #0c1427;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        .camera-feed {
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            background: #000;
+            width: 300px;
+            height: 225px;
+            border: 3px solid #2a3a6d;
+        }
+        
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+        }
+        
+        .camera-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(20, 30, 60, 0.7);
+            padding: 25px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            border: 1px solid #3a4a8d;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-bottom: 25px;
+            font-size: 1.5rem;
+            text-align: center;
+        }
+        
+        .stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 25px;
+            background: rgba(10, 20, 50, 0.6);
+            border-radius: 10px;
+            min-width: 150px;
+        }
+        
+        .stat-label {
+            font-size: 1.2rem;
+            color: #a0d2ff;
+            margin-bottom: 8px;
+        }
+        
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #4facfe;
+        }
+        
+        .btn-container {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .btn {
+            background: linear-gradient(to right, #4facfe, #00f2fe);
+            border: none;
+            color: #0c1427;
+            padding: 14px 35px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+        
+        .btn:active {
+            transform: translateY(1px);
+        }
+        
+        .btn-start {
+            background: linear-gradient(to right, #00cdac, #02aab0);
+            padding: 16px 45px;
+            font-size: 1.3rem;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(to right, #ff416c, #ff4b2b);
+        }
+        
+        .camera-permission {
+            background: rgba(200, 50, 50, 0.2);
+            border: 1px solid rgba(255, 100, 100, 0.5);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 20px;
+            max-width: 800px;
+            width: 100%;
+            display: none;
+        }
+        
+        .status-message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            text-align: center;
+            font-size: 1.1rem;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .instructions {
+            background: rgba(10, 20, 40, 0.8);
+            padding: 25px;
+            border-radius: 15px;
+            margin-top: 20px;
+            width: 100%;
+            max-width: 800px;
+            border: 1px solid #3a4a8d;
+        }
+        
+        .instructions h2 {
+            color: #00f2fe;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 2rem;
+        }
+        
+        .instructions-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .instruction-card {
+            flex: 1;
+            min-width: 250px;
+            background: rgba(15, 30, 60, 0.7);
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #4facfe;
+        }
+        
+        .instruction-card h3 {
+            color: #00f2fe;
+            margin-bottom: 15px;
+            font-size: 1.4rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .instruction-card ul {
+            padding-left: 20px;
+        }
+        
+        .instruction-card li {
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            color: #5d7fb9;
+            font-size: 0.9rem;
+            padding: 20px;
+            width: 100%;
+        }
+        
+        /* Menu Styles */
+        .menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 30px;
+        }
+        
+        .menu-buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            width: 100%;
+            justify-content: center;
+        }
+        
+        .menu-panel {
+            background: rgba(20, 30, 60, 0.7);
+            padding: 25px;
+            border-radius: 15px;
+            width: 100%;
+            margin-top: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            border: 1px solid #3a4a8d;
+            display: none;
+        }
+        
+        .menu-panel.active {
+            display: block;
+        }
+        
+        .high-scores {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        .high-scores th, .high-scores td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(100, 150, 255, 0.2);
+        }
+        
+        .high-scores th {
+            color: #00f2fe;
+            font-weight: bold;
+        }
+        
+        .high-scores tr:nth-child(even) {
+            background: rgba(10, 20, 50, 0.3);
+        }
+        
+        /* Game mode selector */
+        .mode-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        .mode-btn {
+            background: rgba(15, 30, 60, 0.7);
+            border: 1px solid #3a4a8d;
+            color: #a0d2ff;
+            padding: 10px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .mode-btn.active {
+            background: linear-gradient(to right, #4facfe, #00f2fe);
+            color: #0c1427;
+            font-weight: bold;
+        }
+        
+        /* Update Log Styles */
+        .updates-panel {
+            background: rgba(20, 30, 60, 0.7);
+            padding: 25px;
+            border-radius: 15px;
+            width: 100%;
+            margin-top: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+            border: 1px solid #3a4a8d;
+            display: none;
+        }
+        
+        .updates-panel.active {
+            display: block;
+        }
+        
+        .update-log {
+            margin-top: 20px;
+        }
+        
+        .update-entry {
+            background: rgba(15, 30, 60, 0.5);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #00f2fe;
+        }
+        
+        .update-date {
+            font-weight: bold;
+            color: #00f2fe;
+            margin-bottom: 5px;
+        }
+        
+        .update-number {
+            display: inline-block;
+            background: rgba(0, 242, 254, 0.2);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            margin-right: 10px;
+        }
+        
+        .update-info {
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+        
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .game-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .canvas-container {
+                width: 100%;
+                height: 300px;
+            }
+            
+            .camera-feed {
+                width: 100%;
+                height: 200px;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+            
+            .stats {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .btn-container, .menu-buttons {
+                flex-direction: column;
+                width: 100%;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .mode-selector {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Motion-Controlled Pong</h1>
+        <p class="subtitle">Move your body left/right to control the paddle! Stand 2-3 feet from your camera</p>
+    </div>
+    
+    <!-- Main Menu -->
+    <div class="menu">
+        <div class="menu-buttons">
+            <button id="playBtn" class="btn btn-start">PLAY GAME</button>
+            <button id="rulesBtn" class="btn">GAME RULES</button>
+            <button id="scoresBtn" class="btn">HIGH SCORES</button>
+            <button id="updatesBtn" class="btn">UPDATE LOG</button>
+            <button id="settingsBtn" class="btn">SETTINGS</button>
+        </div>
+        
+        <!-- Rules Panel -->
+        <div id="rulesPanel" class="menu-panel">
+            <h2>Game Rules</h2>
+            <div class="instructions-content">
+                <div class="instruction-card">
+                    <h3>📷 Setup</h3>
+                    <ul>
+                        <li>Stand 2-3 feet in front of your camera</li>
+                        <li>Make sure you have good lighting</li>
+                        <li>Position yourself so your upper body is visible</li>
+                        <li>Allow camera access when prompted</li>
+                    </ul>
+                </div>
+                
+                <div class="instruction-card">
+                    <h3>🎮 Controls</h3>
+                    <ul>
+                        <li>Move left/right to control the paddle</li>
+                        <li>Use your whole body for best results</li>
+                        <li>Bounce the ball to score points</li>
+                        <li>Don't let the ball get past your paddle</li>
+                    </ul>
+                </div>
+                
+                <div class="instruction-card">
+                    <h3>🏆 Game Modes</h3>
+                    <ul>
+                        <li><strong>Classic</strong>: Standard Pong with bricks</li>
+                        <li><strong>Endless</strong>: Infinite lives, score as much as you can</li>
+                        <li><strong>Hardcore</strong>: Only one life, extreme challenge</li>
+                        <li><strong>Shooter</strong>: Hit targets that appear randomly</li>
+                        <li><strong>Two Player</strong>: Play against an AI opponent</li>
+                        <li><strong>Power Ups</strong>: Special abilities drop from bricks</li>
+                        <li><strong>Portals</strong>: Balls teleport between portals</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- High Scores Panel -->
+        <div id="scoresPanel" class="menu-panel">
+            <h2>High Scores</h2>
+            <table class="high-scores">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Player</th>
+                        <th>Score</th>
+                        <th>Level</th>
+                        <th>Mode</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody id="scoresTable">
+                    <!-- Scores will be populated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Update Log Panel -->
+        <div id="updatesPanel" class="updates-panel">
+            <h2>Update Log</h2>
+            <div class="update-log">
+                <!-- EDITABLE AREA - Add new updates here following the format -->
+                <div class="update-entry">
+                    <div class="update-date">
+                        <span class="update-number">Update 1</span> 12/08/2025
+                    </div>
+                    <div class="update-info">
+                        Initial release of Motion-Controlled Pong with basic functionality.
+                    </div>
+                </div>
+                
+                <div class="update-entry">
+                    <div class="update-date">
+                        <span class="update-number">Update 2</span> 13/08/2025
+                    </div>
+                    <div class="update-info">
+                        Added multiple game modes including Classic, Endless, and Hardcore.
+                    </div>
+                </div>
+                
+                <div class="update-entry">
+                    <div class="update-date">
+                        <span class="update-number">Update 3</span> 15/08/2025
+                    </div>
+                    <div class="update-info">
+                        Implemented power-ups system with special abilities.
+                    </div>
+                </div>
+                
+                <div class="update-entry">
+                    <div class="update-date">
+                        <span class="update-number">Update 4</span> 16/08/2025
+                    </div>
+                    <div class="update-info">
+                        Added portal mechanics and improved motion detection.
+                    </div>
+                </div>
+                
+                <div class="update-entry">
+                    <div class="update-date">
+                        <span class="update-number">Update 5</span> 17/08/2025
+                    </div>
+                    <div class="update-info">
+                        Implemented high scores system and added this update log.
+                    </div>
+                </div>
+                <!-- END OF EDITABLE AREA -->
+            </div>
+        </div>
+        
+        <!-- Settings Panel -->
+        <div id="settingsPanel" class="menu-panel">
+            <h2>Game Settings</h2>
+            <div class="instruction-card">
+                <h3>⚙️ Options</h3>
+                <ul>
+                    <li>
+                        <label>
+                            <input type="checkbox" id="motionControlCheckbox" checked>
+                            Enable Motion Controls
+                        </label>
+                    </li>
+                    <li>
+                        <label>
+                            <input type="checkbox" id="soundCheckbox" checked>
+                            Enable Sound Effects
+                        </label>
+                    </li>
+                    <li>
+                        <label>
+                            Difficulty:
+                            <select id="difficultySelect">
+                                <option value="easy">Easy</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="hard">Hard</option>
+                            </select>
+                        </label>
+                    </li>
+                </ul>
+            </div>
+            <button id="saveSettingsBtn" class="btn" style="margin-top: 20px;">SAVE SETTINGS</button>
+        </div>
+    </div>
+    
+    <!-- Game Container (initially hidden) -->
+    <div id="gameScreen" style="display: none;">
+        <div class="mode-selector">
+            <button class="mode-btn active" data-mode="classic">Classic</button>
+            <button class="mode-btn" data-mode="endless">Endless</button>
+            <button class="mode-btn" data-mode="hardcore">Hardcore</button>
+            <button class="mode-btn" data-mode="shooter">Shooter</button>
+            <button class="mode-btn" data-mode="twoplayer">Two Player</button>
+            <button class="mode-btn" data-mode="powerups">Power Ups</button>
+            <button class="mode-btn" data-mode="portals">Portals</button>
+        </div>
+        
+        <div class="game-container">
+            <div class="canvas-container">
+                <canvas id="gameCanvas" width="600" height="400"></canvas>
+            </div>
+            
+            <div class="camera-feed">
+                <video id="video" autoplay playsinline></video>
+                <div class="camera-overlay">
+                    <canvas id="motionCanvas" width="300" height="225" style="display: none;"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-label">SCORE</div>
+                    <div id="score" class="stat-value">0</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">LIVES</div>
+                    <div id="lives" class="stat-value">3</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">LEVEL</div>
+                    <div id="level" class="stat-value">1</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">MODE</div>
+                    <div id="mode" class="stat-value">Classic</div>
+                </div>
+            </div>
+            
+            <div class="btn-container">
+                <button id="startBtn" class="btn btn-start">START GAME</button>
+                <button id="pauseBtn" class="btn">PAUSE</button>
+                <button id="resetBtn" class="btn">RESET</button>
+                <button id="menuBtn" class="btn">MAIN MENU</button>
+                <button id="crashBtn" class="btn btn-danger">CRASH GAME</button>
+            </div>
+            
+            <div class="status-message" id="statusMessage">
+                Click START GAME to begin playing
+            </div>
+        </div>
+    </div>
+    
+    <div id="cameraPermission" class="camera-permission">
+        <p>⚠️ Camera permission is required for motion controls. Please allow camera access when prompted.</p>
+    </div>
+    
+    <div class="footer">
+        <p>Motion-Controlled Pong Game | Works entirely in your browser - no data is sent to any server</p>
+    </div>
+
+    <script>
+        // ======================
+        // GAME INITIALIZATION
+        // ======================
+        
+        // Game elements
+        const gameCanvas = document.getElementById('gameCanvas');
+        const ctx = gameCanvas.getContext('2d');
+        const motionCanvas = document.getElementById('motionCanvas');
+        const motionCtx = motionCanvas.getContext('2d');
+        const video = document.getElementById('video');
+        const scoreElement = document.getElementById('score');
+        const livesElement = document.getElementById('lives');
+        const levelElement = document.getElementById('level');
+        const modeElement = document.getElementById('mode');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const menuBtn = document.getElementById('menuBtn');
+        const crashBtn = document.getElementById('crashBtn');
+        const cameraPermission = document.getElementById('cameraPermission');
+        const statusMessage = document.getElementById('statusMessage');
+        const modeButtons = document.querySelectorAll('.mode-btn');
+        
+        // Menu elements
+        const playBtn = document.getElementById('playBtn');
+        const rulesBtn = document.getElementById('rulesBtn');
+        const scoresBtn = document.getElementById('scoresBtn');
+        const updatesBtn = document.getElementById('updatesBtn');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const rulesPanel = document.getElementById('rulesPanel');
+        const scoresPanel = document.getElementById('scoresPanel');
+        const updatesPanel = document.getElementById('updatesPanel');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const gameScreen = document.getElementById('gameScreen');
+        const scoresTable = document.getElementById('scoresTable');
+        const motionControlCheckbox = document.getElementById('motionControlCheckbox');
+        const soundCheckbox = document.getElementById('soundCheckbox');
+        const difficultySelect = document.getElementById('difficultySelect');
+        const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+        
+        // Game state
+        let gameRunning = false;
+        let gamePaused = false;
+        let paddleX = gameCanvas.width / 2;
+        let paddleY = gameCanvas.height - 20;
+        let paddle2X = gameCanvas.width / 2;
+        let paddle2Y = 20;
+        let ballX = gameCanvas.width / 2;
+        let ballY = gameCanvas.height / 2;
+        let ballSpeedX = 4;
+        let ballSpeedY = -4;
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let lastFrame = null;
+        let motionHistory = [];
+        let bricks = [];
+        let targets = [];
+        let powerups = [];
+        let portals = [];
+        let activePowerups = [];
+        let cameraActive = false;
+        let enableMotionControls = true;
+        let enableSound = true;
+        let difficulty = 'medium';
+        let gameMode = 'classic';
+        let highScores = JSON.parse(localStorage.getItem('pongHighScores')) || [];
+        let lastTargetSpawnTime = 0;
+        let targetSpawnInterval = 2000; // 2 seconds
+        let lastPortalTeleportTime = 0;
+        let portalCooldown = 500; // 0.5 seconds
+        
+        // Game settings - changed to let so they can be modified by powerups
+        let paddleHeight = 15;
+        let paddleWidth = 120;
+        const ballRadius = 12;
+        const brickRowCount = 3;
+        const brickColumnCount = 8;
+        const brickWidth = 70;
+        const brickHeight = 20;
+        const brickPadding = 12;
+        const brickOffsetTop = 60;
+        const brickOffsetLeft = 45;
+        const targetRadius = 20;
+        const powerupRadius = 15;
+        const portalRadius = 30;
+        const brickColors = ['#FF5252', '#FF4081', '#E040FB', '#7C4DFF', '#536DFE', '#448AFF', '#40C4FF', '#18FFFF'];
+        const targetColors = ['#FF9800', '#FF5722', '#E91E63', '#9C27B0', '#673AB7'];
+        const powerupColors = ['#4CAF50', '#FFC107', '#2196F3', '#F44336'];
+        const powerupTypes = ['extendPaddle', 'shrinkPaddle', 'multiball', 'slowBall'];
+        const portalColors = ['#00BCD4', '#FFEB3B'];
+        
+        // Powerup effects
+        const powerupEffects = {
+            extendPaddle: function() {
+                if (activePowerups.some(p => p.type === 'extendPaddle')) return;
+                
+                const originalWidth = paddleWidth;
+                paddleWidth = paddleWidth * 1.5;
+                
+                activePowerups.push({
+                    type: 'extendPaddle',
+                    endTime: Date.now() + 10000, // 10 seconds
+                    originalWidth: originalWidth
+                });
+                
+                setTimeout(() => {
+                    paddleWidth = originalWidth;
+                    activePowerups = activePowerups.filter(p => p.type !== 'extendPaddle');
+                }, 10000);
+            },
+            shrinkPaddle: function() {
+                if (activePowerups.some(p => p.type === 'shrinkPaddle')) return;
+                
+                const originalWidth = paddleWidth;
+                paddleWidth = paddleWidth * 0.7;
+                
+                activePowerups.push({
+                    type: 'shrinkPaddle',
+                    endTime: Date.now() + 8000, // 8 seconds
+                    originalWidth: originalWidth
+                });
+                
+                setTimeout(() => {
+                    paddleWidth = originalWidth;
+                    activePowerups = activePowerups.filter(p => p.type !== 'shrinkPaddle');
+                }, 8000);
+            },
+            multiball: function() {
+                // Create two new balls
+                const newBall1 = {
+                    x: ballX,
+                    y: ballY,
+                    speedX: -ballSpeedX,
+                    speedY: ballSpeedY,
+                    radius: ballRadius
+                };
+                
+                const newBall2 = {
+                    x: ballX,
+                    y: ballY,
+                    speedX: ballSpeedX,
+                    speedY: -ballSpeedY,
+                    radius: ballRadius
+                };
+                
+                activePowerups.push({
+                    type: 'multiball',
+                    balls: [newBall1, newBall2],
+                    endTime: Date.now() + 15000 // 15 seconds
+                });
+                
+                setTimeout(() => {
+                    activePowerups = activePowerups.filter(p => p.type !== 'multiball');
+                }, 15000);
+            },
+            slowBall: function() {
+                if (activePowerups.some(p => p.type === 'slowBall')) return;
+                
+                const originalSpeedX = ballSpeedX;
+                const originalSpeedY = ballSpeedY;
+                ballSpeedX = ballSpeedX * 0.6;
+                ballSpeedY = ballSpeedY * 0.6;
+                
+                activePowerups.push({
+                    type: 'slowBall',
+                    endTime: Date.now() + 12000, // 12 seconds
+                    originalSpeedX: originalSpeedX,
+                    originalSpeedY: originalSpeedY
+                });
+                
+                setTimeout(() => {
+                    ballSpeedX = originalSpeedX;
+                    ballSpeedY = originalSpeedY;
+                    activePowerups = activePowerups.filter(p => p.type !== 'slowBall');
+                }, 12000);
+            }
+        };
+        
+        // Initialize bricks
+        function initBricks() {
+            bricks = [];
+            for (let c = 0; c < brickColumnCount; c++) {
+                bricks[c] = [];
+                for (let r = 0; r < brickRowCount; r++) {
+                    bricks[c][r] = { 
+                        x: 0, 
+                        y: 0, 
+                        status: 1,
+                        color: brickColors[c]
+                    };
+                }
+            }
+        }
+        
+        // Initialize targets for shooter mode
+        function initTargets() {
+            targets = [];
+            lastTargetSpawnTime = Date.now();
+            
+            // Spawn initial targets
+            for (let i = 0; i < 3; i++) {
+                spawnTarget();
+            }
+        }
+        
+        // Spawn a new target
+        function spawnTarget() {
+            if (gameMode !== 'shooter') return;
+            
+            const now = Date.now();
+            if (now - lastTargetSpawnTime < targetSpawnInterval && targets.length >= 3) return;
+            
+            lastTargetSpawnTime = now;
+            
+            const x = Math.random() * (gameCanvas.width - targetRadius * 2) + targetRadius;
+            const y = Math.random() * (gameCanvas.height / 2) + targetRadius;
+            const color = targetColors[Math.floor(Math.random() * targetColors.length)];
+            
+            targets.push({
+                x: x,
+                y: y,
+                radius: targetRadius,
+                color: color,
+                points: 15 + Math.floor(Math.random() * 10) // 15-24 points
+            });
+        }
+        
+        // Initialize portals
+        function initPortals() {
+            portals = [
+                {
+                    x: 100,
+                    y: 100,
+                    radius: portalRadius,
+                    color: portalColors[0]
+                },
+                {
+                    x: gameCanvas.width - 100,
+                    y: gameCanvas.height - 100,
+                    radius: portalRadius,
+                    color: portalColors[1]
+                }
+            ];
+        }
+        
+        // Check if all bricks are destroyed
+        function allBricksDestroyed() {
+            for (let c = 0; c < brickColumnCount; c++) {
+                for (let r = 0; r < brickRowCount; r++) {
+                    if (bricks[c][r].status === 1) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+        
+        // Initialize game based on current mode
+        function initGame() {
+            // Reset paddle dimensions in case they were modified by powerups
+            paddleHeight = 15;
+            paddleWidth = 120;
+            
+            paddleX = gameCanvas.width / 2 - paddleWidth / 2;
+            paddleY = gameCanvas.height - 20;
+            paddle2X = gameCanvas.width / 2 - paddleWidth / 2;
+            paddle2Y = 20;
+            ballX = gameCanvas.width / 2;
+            ballY = gameCanvas.height / 2;
+            activePowerups = [];
+            
+            // Set initial ball speed based on difficulty
+            switch(difficulty) {
+                case 'easy':
+                    ballSpeedX = 3;
+                    ballSpeedY = -3;
+                    break;
+                case 'hard':
+                    ballSpeedX = 5;
+                    ballSpeedY = -5;
+                    break;
+                default: // medium
+                    ballSpeedX = 4;
+                    ballSpeedY = -4;
+            }
+            
+            score = 0;
+            
+            // Set lives based on game mode
+            switch(gameMode) {
+                case 'endless':
+                    lives = 10; // Internal counter, but shows ∞
+                    break;
+                case 'hardcore':
+                    lives = 1;
+                    break;
+                default:
+                    lives = 3;
+            }
+            
+            level = 1;
+            gameRunning = true;
+            gamePaused = false;
+            powerups = [];
+            activePowerups = [];
+            
+            // Initialize game elements based on mode
+            if (gameMode === 'shooter') {
+                initTargets();
+            } else if (gameMode === 'portals') {
+                initPortals();
+                initBricks(); // Add bricks to portal mode
+            } else {
+                initBricks();
+            }
+            
+            updateStats();
+            
+            let controlMessage = cameraActive && enableMotionControls ? 
+                "Move left/right to control the paddle!" : 
+                "Using mouse controls - move your mouse over the game area";
+            
+            if (gameMode === 'twoplayer') {
+                controlMessage += " | Playing against AI opponent";
+            }
+            
+            statusMessage.textContent = controlMessage;
+        }
+        
+        // Update game stats display
+        function updateStats() {
+            scoreElement.textContent = score;
+            livesElement.textContent = gameMode === 'endless' ? "∞" : lives;
+            levelElement.textContent = level;
+            modeElement.textContent = gameMode.charAt(0).toUpperCase() + gameMode.slice(1);
+        }
+        
+        // ======================
+        // GAME RENDERING
+        // ======================
+        
+        // Draw paddle
+        function drawPaddle(x, y, isPlayer2 = false) {
+            ctx.beginPath();
+            ctx.rect(x, y, paddleWidth, paddleHeight);
+            
+            // Create paddle gradient
+            const paddleGradient = ctx.createLinearGradient(
+                x, y,
+                x, y + paddleHeight
+            );
+            
+            if (isPlayer2) {
+                paddleGradient.addColorStop(0, '#FF5252');
+                paddleGradient.addColorStop(1, '#FF4081');
+            } else {
+                paddleGradient.addColorStop(0, '#00f2fe');
+                paddleGradient.addColorStop(1, '#4facfe');
+            }
+            
+            ctx.fillStyle = paddleGradient;
+            ctx.fill();
+            ctx.closePath();
+            
+            // Add paddle border
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        
+        // Draw ball
+        function drawBall(x, y, radius = ballRadius) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            
+            // Create ball gradient
+            const ballGradient = ctx.createRadialGradient(
+                x - radius/3, y - radius/3, 1,
+                x, y, radius
+            );
+            ballGradient.addColorStop(0, '#ffffff');
+            ballGradient.addColorStop(1, '#FF5252');
+            
+            ctx.fillStyle = ballGradient;
+            ctx.fill();
+            ctx.closePath();
+            
+            // Add ball border
+            ctx.strokeStyle = '#FF4081';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        
+        // Draw bricks
+        function drawBricks() {
+            for (let c = 0; c < brickColumnCount; c++) {
+                for (let r = 0; r < brickRowCount; r++) {
+                    if (bricks[c][r].status === 1) {
+                        const brickX = (c * (brickWidth + brickPadding)) + brickOffsetLeft;
+                        const brickY = (r * (brickHeight + brickPadding)) + brickOffsetTop;
+                        bricks[c][r].x = brickX;
+                        bricks[c][r].y = brickY;
+                        
+                        ctx.beginPath();
+                        ctx.rect(brickX, brickY, brickWidth, brickHeight);
+                        ctx.fillStyle = bricks[c][r].color;
+                        ctx.fill();
+                        ctx.closePath();
+                        
+                        // Add brick border
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        
+                        // Add shine effect
+                        ctx.beginPath();
+                        ctx.rect(brickX + 5, brickY + 5, 15, 8);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                        ctx.fill();
+                        ctx.closePath();
+                    }
+                }
+            }
+        }
+        
+        // Draw targets for shooter mode
+        function drawTargets() {
+            targets.forEach(target => {
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
+                
+                // Create target gradient
+                const targetGradient = ctx.createRadialGradient(
+                    target.x, target.y, target.radius * 0.3,
+                    target.x, target.y, target.radius
+                );
+                targetGradient.addColorStop(0, target.color);
+                targetGradient.addColorStop(1, 'rgba(0, 0, 0, 0.7)');
+                
+                ctx.fillStyle = targetGradient;
+                ctx.fill();
+                ctx.closePath();
+                
+                // Add target border
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Add bullseye
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, target.radius * 0.4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fill();
+                ctx.closePath();
+                
+                // Draw point value
+                ctx.font = `${target.radius * 0.5}px Arial`;
+                ctx.fillStyle = 'white';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(target.points, target.x, target.y);
+            });
+        }
+        
+        // Draw powerups
+        function drawPowerups() {
+            powerups.forEach(powerup => {
+                ctx.beginPath();
+                ctx.arc(powerup.x, powerup.y, powerupRadius, 0, Math.PI * 2);
+                
+                // Create powerup gradient
+                const powerupGradient = ctx.createRadialGradient(
+                    powerup.x, powerup.y, powerupRadius * 0.3,
+                    powerup.x, powerup.y, powerupRadius
+                );
+                powerupGradient.addColorStop(0, powerup.color);
+                powerupGradient.addColorStop(1, 'rgba(0, 0, 0, 0.7)');
+                
+                ctx.fillStyle = powerupGradient;
+                ctx.fill();
+                ctx.closePath();
+                
+                // Add powerup border
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Add powerup symbol
+                ctx.font = `${powerupRadius}px Arial`;
+                ctx.fillStyle = 'white';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                let symbol = '';
+                switch(powerup.type) {
+                    case 'extendPaddle': symbol = '⬛'; break;
+                    case 'shrinkPaddle': symbol = '⬜'; break;
+                    case 'multiball': symbol = '⚽'; break;
+                    case 'slowBall': symbol = '🐢'; break;
+                }
+                
+                ctx.fillText(symbol, powerup.x, powerup.y);
+            });
+        }
+        
+        // Draw portals
+        function drawPortals() {
+            portals.forEach((portal, index) => {
+                ctx.beginPath();
+                ctx.arc(portal.x, portal.y, portal.radius, 0, Math.PI * 2);
+                
+                // Create portal gradient
+                const portalGradient = ctx.createRadialGradient(
+                    portal.x, portal.y, portal.radius * 0.3,
+                    portal.x, portal.y, portal.radius
+                );
+                portalGradient.addColorStop(0, portal.color);
+                portalGradient.addColorStop(1, 'rgba(0, 0, 0, 0.7)');
+                
+                ctx.fillStyle = portalGradient;
+                ctx.fill();
+                ctx.closePath();
+                
+                // Add portal border
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Add portal effect
+                ctx.beginPath();
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2 + (Date.now() / 200) % (Math.PI * 2);
+                    const innerX = portal.x + Math.cos(angle) * portal.radius * 0.5;
+                    const innerY = portal.y + Math.sin(angle) * portal.radius * 0.5;
+                    const outerX = portal.x + Math.cos(angle) * portal.radius * 0.9;
+                    const outerY = portal.y + Math.sin(angle) * portal.radius * 0.9;
+                    
+                    if (i === 0) {
+                        ctx.moveTo(innerX, innerY);
+                    } else {
+                        ctx.lineTo(innerX, innerY);
+                    }
+                    
+                    ctx.lineTo(outerX, outerY);
+                }
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.fill();
+            });
+        }
+        
+        // Draw background
+        function drawBackground() {
+            // Draw gradient background
+            const gradient = ctx.createLinearGradient(0, 0, 0, gameCanvas.height);
+            gradient.addColorStop(0, '#0c1427');
+            gradient.addColorStop(1, '#1a1a2e');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
+            
+            // Draw grid lines
+            ctx.strokeStyle = 'rgba(100, 150, 255, 0.1)';
+            ctx.lineWidth = 1;
+            
+            // Vertical lines
+            for (let x = 0; x < gameCanvas.width; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, gameCanvas.height);
+                ctx.stroke();
+            }
+            
+            // Horizontal lines
+            for (let y = 0; y < gameCanvas.height; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(gameCanvas.width, y);
+                ctx.stroke();
+            }
+            
+            // Center line
+            ctx.strokeStyle = 'rgba(100, 200, 255, 0.3)';
+            ctx.setLineDash([10, 15]);
+            ctx.beginPath();
+                ctx.moveTo(gameCanvas.width / 2, 0);
+                ctx.lineTo(gameCanvas.width / 2, gameCanvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw game title
+            ctx.font = '24px Arial';
+            ctx.fillStyle = 'rgba(100, 200, 255, 0.6)';
+            ctx.textAlign = 'center';
+            ctx.fillText('MOTION-CONTROLLED PONG', gameCanvas.width / 2, 30);
+            
+            // Draw current mode
+            ctx.font = '18px Arial';
+            ctx.fillStyle = 'rgba(100, 200, 255, 0.8)';
+            ctx.fillText(`MODE: ${gameMode.toUpperCase()}`, gameCanvas.width / 2, 55);
+        }
+        
+        // Draw game elements
+        function draw() {
+            // Clear the canvas
+            ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+            
+            drawBackground();
+            
+            if (gameMode === 'shooter') {
+                drawTargets();
+            } else if (gameMode === 'portals') {
+                drawPortals();
+                drawBricks(); // Draw bricks in portal mode
+            } else if (gameMode !== 'twoplayer') {
+                drawBricks();
+            }
+            
+            if (gameMode === 'powerups') {
+                drawPowerups();
+            }
+            
+            drawPaddle(paddleX, paddleY);
+            
+            if (gameMode === 'twoplayer') {
+                drawPaddle(paddle2X, paddle2Y, true);
+            }
+            
+            drawBall(ballX, ballY);
+            
+            // Draw additional balls from multiball powerup
+            activePowerups.forEach(powerup => {
+                if (powerup.type === 'multiball') {
+                    powerup.balls.forEach(ball => {
+                        drawBall(ball.x, ball.y, ball.radius);
+                    });
+                }
+            });
+        }
+        
+        // ======================
+        // GAME LOGIC
+        // ======================
+        
+        // Collision detection for bricks
+        function collisionDetection() {
+            for (let c = 0; c < brickColumnCount; c++) {
+                for (let r = 0; r < brickRowCount; r++) {
+                    const brick = bricks[c][r];
+                    if (brick.status === 1) {
+                        if (ballX > brick.x && 
+                            ballX < brick.x + brickWidth && 
+                            ballY > brick.y && 
+                            ballY < brick.y + brickHeight) {
+                            ballSpeedY = -ballSpeedY;
+                            brick.status = 0;
+                            score += 10;
+                            
+                            // Random chance to drop powerup in powerup mode
+                            if (gameMode === 'powerups' && Math.random() < 0.2) {
+                                const typeIndex = Math.floor(Math.random() * powerupTypes.length);
+                                powerups.push({
+                                    x: brick.x + brickWidth / 2,
+                                    y: brick.y + brickHeight / 2,
+                                    type: powerupTypes[typeIndex],
+                                    color: powerupColors[typeIndex],
+                                    speed: 2
+                                });
+                            }
+                            
+                            // Level up
+                            if (score % 200 === 0) {
+                                level++;
+                                ballSpeedX *= 1.1;
+                                ballSpeedY *= 1.1;
+                                statusMessage.textContent = `Level up! Now at level ${level}`;
+                            }
+                            
+                            updateStats();
+                        }
+                    }
+                }
+            }
+            
+            // Check if all bricks are destroyed
+            if (allBricksDestroyed() && gameMode !== 'shooter' && gameMode !== 'endless' && gameMode !== 'hardcore') {
+                initBricks();
+                statusMessage.textContent = "All bricks destroyed! New bricks generated.";
+            }
+        }
+        
+        // Collision detection for targets (shooter mode)
+        function targetCollisionDetection() {
+            for (let i = targets.length - 1; i >= 0; i--) {
+                const target = targets[i];
+                const dx = ballX - target.x;
+                const dy = ballY - target.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < ballRadius + target.radius) {
+                    // Target hit
+                    score += target.points;
+                    updateStats();
+                    targets.splice(i, 1);
+                    
+                    // Spawn a new target
+                    spawnTarget();
+                    
+                    // Don't bounce the ball in shooter mode
+                    return false;
+                }
+            }
+            return true;
+        }
+        
+        // Collision detection for powerups
+        function powerupCollisionDetection() {
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                const powerup = powerups[i];
+                
+                // Check if powerup hit the paddle
+                if (powerup.y + powerupRadius >= paddleY && 
+                    powerup.y - powerupRadius <= paddleY + paddleHeight &&
+                    powerup.x + powerupRadius >= paddleX && 
+                    powerup.x - powerupRadius <= paddleX + paddleWidth) {
+                    
+                    // Apply powerup effect
+                    powerupEffects[powerup.type]();
+                    powerups.splice(i, 1);
+                    score += 5;
+                    updateStats();
+                }
+                
+                // Remove powerups that hit the bottom
+                else if (powerup.y > gameCanvas.height) {
+                    powerups.splice(i, 1);
+                }
+            }
+        }
+        
+        // Collision detection for portals
+        function portalCollisionDetection() {
+            const now = Date.now();
+            if (now - lastPortalTeleportTime < portalCooldown) return;
+            
+            for (let i = 0; i < portals.length; i++) {
+                const portal = portals[i];
+                const dx = ballX - portal.x;
+                const dy = ballY - portal.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < ballRadius + portal.radius) {
+                    lastPortalTeleportTime = now;
+                    
+                    // Teleport to the other portal
+                    const otherPortal = portals[(i + 1) % portals.length];
+                    ballX = otherPortal.x;
+                    ballY = otherPortal.y;
+                    
+                    // Add some randomness to exit angle
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.sqrt(ballSpeedX * ballSpeedX + ballSpeedY * ballSpeedY);
+                    ballSpeedX = Math.cos(angle) * speed;
+                    ballSpeedY = Math.sin(angle) * speed;
+                    
+                    break;
+                }
+            }
+        }
+        
+        // AI for second player in two-player mode
+        function updateAI() {
+            if (gameMode !== 'twoplayer' || !gameRunning || gamePaused) return;
+            
+            // Simple AI: follow the ball with some delay
+            const paddleCenter = paddle2X + paddleWidth / 2;
+            const targetX = ballX - paddleWidth / 2;
+            const aiSpeed = 6;
+            
+            if (paddleCenter < targetX - 10) {
+                paddle2X += aiSpeed;
+            } else if (paddleCenter > targetX + 10) {
+                paddle2X -= aiSpeed;
+            }
+            
+            // Keep paddle within canvas
+            if (paddle2X < 0) paddle2X = 0;
+            if (paddle2X + paddleWidth > gameCanvas.width) paddle2X = gameCanvas.width - paddleWidth;
+        }
+        
+        // Process video for motion detection
+        function processVideo() {
+            if (!gameRunning || gamePaused || !cameraActive || !enableMotionControls) return;
+            
+            motionCtx.drawImage(video, 0, 0, motionCanvas.width, motionCanvas.height);
+            const frame = motionCtx.getImageData(0, 0, motionCanvas.width, motionCanvas.height);
+            
+            if (lastFrame) {
+                let motion = 0;
+                let motionX = 0;
+                let motionCount = 0;
+                
+                for (let i = 0; i < frame.data.length; i += 4) {
+                    const rDiff = Math.abs(frame.data[i] - lastFrame.data[i]);
+                    const gDiff = Math.abs(frame.data[i + 1] - lastFrame.data[i + 1]);
+                    const bDiff = Math.abs(frame.data[i + 2] - lastFrame.data[i + 2]);
+                    
+                    const diff = rDiff + gDiff + bDiff;
+                    
+                    if (diff > 50) {
+                        const x = (i / 4) % motionCanvas.width;
+                        motion += diff;
+                        motionX += x;
+                        motionCount++;
+                    }
+                }
+                
+                if (motionCount > 0) {
+                    const avgX = motionX / motionCount;
+                    
+                    // Normalize motion to game canvas (mirrored to match camera)
+                    const normalizedX = (1 - (avgX / motionCanvas.width)) * gameCanvas.width;
+                    
+                    // Add to motion history
+                    motionHistory.push(normalizedX);
+                    if (motionHistory.length > 5) {
+                        motionHistory.shift();
+                    }
+                    
+                    // Calculate average motion
+                    const avgHistory = motionHistory.reduce((a, b) => a + b, 0) / motionHistory.length;
+                    
+                    // Update paddle position
+                    paddleX = avgHistory - paddleWidth / 2;
+                    
+                    // Keep paddle within canvas
+                    if (paddleX < 0) paddleX = 0;
+                    if (paddleX + paddleWidth > gameCanvas.width) paddleX = gameCanvas.width - paddleWidth;
+                }
+            }
+            
+            lastFrame = frame;
+        }
+        
+        // Mouse movement for paddle control (fallback)
+        function handleMouseMove(e) {
+            if (!gameRunning || gamePaused || (cameraActive && enableMotionControls)) return;
+            
+            const rect = gameCanvas.getBoundingClientRect();
+            
+            // Calculate mouse position relative to canvas
+            const mouseX = e.clientX - rect.left;
+            
+            // Update paddle position
+            paddleX = mouseX - paddleWidth / 2;
+            
+            // Keep paddle within canvas
+            if (paddleX < 0) paddleX = 0;
+            if (paddleX + paddleWidth > gameCanvas.width) paddleX = gameCanvas.width - paddleWidth;
+        }
+        
+        // Update powerups position
+        function updatePowerups() {
+            powerups.forEach(powerup => {
+                powerup.y += powerup.speed;
+            });
+        }
+        
+        // Game loop
+        function gameLoop() {
+            if (gameRunning && !gamePaused) {
+                // Process video for motion detection
+                if (cameraActive && enableMotionControls) {
+                    processVideo();
+                }
+                
+                // Update AI for two-player mode
+                updateAI();
+                
+                // Move ball
+                ballX += ballSpeedX;
+                ballY += ballSpeedY;
+                
+                // Update powerups
+                if (gameMode === 'powerups') {
+                    updatePowerups();
+                    powerupCollisionDetection();
+                }
+                
+                // Wall collision (left/right)
+                if (ballX + ballSpeedX > gameCanvas.width - ballRadius || ballX + ballSpeedX < ballRadius) {
+                    ballSpeedX = -ballSpeedX;
+                }
+                
+                // Wall collision (top)
+                if (ballY + ballSpeedY < ballRadius) {
+                    ballSpeedY = -ballSpeedY;
+                    
+                    // In two-player mode, top wall is the opponent's goal
+                    if (gameMode === 'twoplayer') {
+                        score += 5;
+                        updateStats();
+                    }
+                }
+                
+                // Paddle collision (player 1)
+                if (ballY + ballSpeedY > gameCanvas.height - ballRadius - paddleHeight) {
+                    if (ballX > paddleX && ballX < paddleX + paddleWidth) {
+                        ballSpeedY = -ballSpeedY;
+                        
+                        // Add some spin based on where the ball hits the paddle
+                        const paddleCenter = paddleX + paddleWidth / 2;
+                        const ballDistFromCenter = ballX - paddleCenter;
+                        ballSpeedX = ballDistFromCenter * 0.2;
+                        
+                        // Update score
+                        if (gameMode !== 'shooter') {
+                            score += 5;
+                            updateStats();
+                        }
+                    }
+                }
+                
+                // Paddle collision (player 2 - two-player mode)
+                if (gameMode === 'twoplayer' && ballY + ballSpeedY < ballRadius + paddleHeight) {
+                    if (ballX > paddle2X && ballX < paddle2X + paddleWidth) {
+                        ballSpeedY = -ballSpeedY;
+                        
+                        // Add some spin based on where the ball hits the paddle
+                        const paddleCenter = paddle2X + paddleWidth / 2;
+                        const ballDistFromCenter = ballX - paddleCenter;
+                        ballSpeedX = ballDistFromCenter * 0.2;
+                    }
+                }
+                
+                // Bottom collision (lose life)
+                if (ballY + ballRadius > gameCanvas.height) {
+                    if (gameMode === 'endless') {
+                        lives--;
+                        updateStats();
+                        
+                        if (lives <= 0) {
+                            // Reset lives but keep playing
+                            lives = 10;
+                            updateStats();
+                            statusMessage.textContent = "Life reset! Keep playing!";
+                        }
+                        
+                        // Reset ball position
+                        ballX = gameCanvas.width / 2;
+                        ballY = gameCanvas.height / 2;
+                        ballSpeedX = 4 * (Math.random() > 0.5 ? 1 : -1);
+                        ballSpeedY = -4;
+                    } 
+                    else if (gameMode !== 'endless') {
+                        lives--;
+                        updateStats();
+                        
+                        if (lives <= 0) {
+                            gameRunning = false;
+                            statusMessage.textContent = "Game Over! Your score: " + score;
+                            addHighScore(score, level, gameMode);
+                            updateHighScoresTable();
+                        } else {
+                            // Reset ball position
+                            ballX = gameCanvas.width / 2;
+                            ballY = gameCanvas.height / 2;
+                            ballSpeedX = 4 * (Math.random() > 0.5 ? 1 : -1);
+                            ballSpeedY = -4;
+                            statusMessage.textContent = "Life lost! Ball reset";
+                        }
+                    }
+                }
+                
+                // Brick collision (for all modes except shooter and twoplayer)
+                if (gameMode !== 'shooter' && gameMode !== 'twoplayer') {
+                    collisionDetection();
+                }
+                
+                // Target collision (shooter mode)
+                if (gameMode === 'shooter') {
+                    const shouldBounce = targetCollisionDetection();
+                    if (!shouldBounce) {
+                        // Reset ball after hitting target
+                        ballX = gameCanvas.width / 2;
+                        ballY = gameCanvas.height - 50;
+                        ballSpeedX = 4 * (Math.random() > 0.5 ? 1 : -1);
+                        ballSpeedY = -4;
+                    }
+                    
+                    // Spawn new targets
+                    spawnTarget();
+                }
+                
+                // Portal collision
+                if (gameMode === 'portals') {
+                    portalCollisionDetection();
+                }
+                
+                // Process multiball powerup
+                activePowerups.forEach(powerup => {
+                    if (powerup.type === 'multiball') {
+                        powerup.balls.forEach(ball => {
+                            // Move ball
+                            ball.x += ball.speedX;
+                            ball.y += ball.speedY;
+                            
+                            // Wall collision (left/right)
+                            if (ball.x + ball.speedX > gameCanvas.width - ball.radius || ball.x + ball.speedX < ball.radius) {
+                                ball.speedX = -ball.speedX;
+                            }
+                            
+                            // Wall collision (top)
+                            if (ball.y + ball.speedY < ball.radius) {
+                                ball.speedY = -ball.speedY;
+                            }
+                            
+                            // Paddle collision
+                            if (ball.y + ball.speedY > gameCanvas.height - ball.radius - paddleHeight) {
+                                if (ball.x > paddleX && ball.x < paddleX + paddleWidth) {
+                                    ball.speedY = -ball.speedY;
+                                    
+                                    // Add some spin
+                                    const paddleCenter = paddleX + paddleWidth / 2;
+                                    const ballDistFromCenter = ball.x - paddleCenter;
+                                    ball.speedX = ballDistFromCenter * 0.2;
+                                    
+                                    // Update score
+                                    score += 2;
+                                    updateStats();
+                                }
+                            }
+                            
+                            // Bottom collision (just remove the ball)
+                            if (ball.y + ball.radius > gameCanvas.height) {
+                                ball.y = -100; // Move off screen
+                            }
+                        });
+                    }
+                });
+            }
+            
+            // Draw the game
+            draw();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // ======================
+        // HIGH SCORES
+        // ======================
+        
+        // Add a new high score
+        function addHighScore(score, level, mode) {
+            const playerName = prompt("Game Over! Enter your name for the high scores:", "Player");
+            if (playerName) {
+                const newScore = {
+                    name: playerName,
+                    score: score,
+                    level: level,
+                    mode: mode.charAt(0).toUpperCase() + mode.slice(1),
+                    date: new Date().toLocaleDateString()
+                };
+                
+                highScores.push(newScore);
+                highScores.sort((a, b) => b.score - a.score);
+                if (highScores.length > 10) {
+                    highScores = highScores.slice(0, 10);
+                }
+                
+                localStorage.setItem('pongHighScores', JSON.stringify(highScores));
+                updateHighScoresTable();
+            }
+        }
+        
+        // Update high scores table
+        function updateHighScoresTable() {
+            scoresTable.innerHTML = '';
+            
+            if (highScores.length === 0) {
+                scoresTable.innerHTML = '<tr><td colspan="6" style="text-align: center;">No high scores yet!</td></tr>';
+                return;
+            }
+            
+            highScores.forEach((score, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${score.name}</td>
+                    <td>${score.score}</td>
+                    <td>${score.level}</td>
+                    <td>${score.mode}</td>
+                    <td>${score.date}</td>
+                `;
+                scoresTable.appendChild(row);
+            });
+        }
+        
+        // ======================
+        // CAMERA SETUP
+        // ======================
+        
+        // Start camera
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: "user",
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    }, 
+                    audio: false 
+                });
+                video.srcObject = stream;
+                cameraActive = true;
+                cameraPermission.style.display = 'none';
+                statusMessage.textContent = "Camera active - move to control paddle!";
+            } catch (err) {
+                console.error("Error accessing camera: ", err);
+                cameraActive = false;
+                cameraPermission.style.display = 'block';
+                statusMessage.textContent = "Camera not available - using mouse controls";
+                
+                // Add mouse controls as fallback
+                gameCanvas.addEventListener('mousemove', handleMouseMove);
+            }
+        }
+        
+        // ======================
+        // MENU NAVIGATION
+        // ======================
+        
+        function showMenu() {
+            gameScreen.style.display = 'none';
+            document.querySelector('.menu').style.display = 'flex';
+            document.querySelector('.header').style.display = 'block';
+            document.querySelector('.footer').style.display = 'block';
+            
+            // Hide all panels
+            rulesPanel.classList.remove('active');
+            scoresPanel.classList.remove('active');
+            updatesPanel.classList.remove('active');
+            settingsPanel.classList.remove('active');
+        }
+        
+        function showGame() {
+            document.querySelector('.menu').style.display = 'none';
+            document.querySelector('.header').style.display = 'none';
+            document.querySelector('.footer').style.display = 'none';
+            gameScreen.style.display = 'block';
+        }
+        
+        // ======================
+        // GAME MODE HANDLING
+        // ======================
+        
+        function setGameMode(mode) {
+            gameMode = mode;
+            
+            // Update active button
+            modeButtons.forEach(btn => {
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            
+            // Update game state if running
+            if (gameRunning) {
+                initGame();
+            }
+        }
+        
+        // ======================
+        // EVENT LISTENERS
+        // ======================
+        
+        // Game controls
+        startBtn.addEventListener('click', () => {
+            if (!gameRunning) {
+                initGame();
+                startBtn.textContent = 'RESTART GAME';
+                statusMessage.textContent = (cameraActive && enableMotionControls) ? 
+                    "Game started! Move to control paddle" : 
+                    "Game started! Move mouse to control paddle";
+            } else {
+                initGame();
+            }
+        });
+        
+        pauseBtn.addEventListener('click', () => {
+            if (!gameRunning) return;
+            
+            gamePaused = !gamePaused;
+            pauseBtn.textContent = gamePaused ? 'RESUME' : 'PAUSE';
+            statusMessage.textContent = gamePaused ? "Game paused" : "Game resumed";
+        });
+        
+        resetBtn.addEventListener('click', () => {
+            initGame();
+            statusMessage.textContent = "Game reset";
+        });
+        
+        menuBtn.addEventListener('click', showMenu);
+        
+        crashBtn.addEventListener('click', () => {
+            // Force a crash by calling an undefined function
+            undefinedFunction();
+        });
+        
+        // Menu navigation
+        playBtn.addEventListener('click', showGame);
+        
+        rulesBtn.addEventListener('click', () => {
+            rulesPanel.classList.toggle('active');
+            scoresPanel.classList.remove('active');
+            updatesPanel.classList.remove('active');
+            settingsPanel.classList.remove('active');
+        });
+        
+        scoresBtn.addEventListener('click', () => {
+            scoresPanel.classList.toggle('active');
+            rulesPanel.classList.remove('active');
+            updatesPanel.classList.remove('active');
+            settingsPanel.classList.remove('active');
+            updateHighScoresTable();
+        });
+        
+        updatesBtn.addEventListener('click', () => {
+            updatesPanel.classList.toggle('active');
+            rulesPanel.classList.remove('active');
+            scoresPanel.classList.remove('active');
+            settingsPanel.classList.remove('active');
+        });
+        
+        settingsBtn.addEventListener('click', () => {
+            settingsPanel.classList.toggle('active');
+            rulesPanel.classList.remove('active');
+            scoresPanel.classList.remove('active');
+            updatesPanel.classList.remove('active');
+            
+            // Load current settings
+            motionControlCheckbox.checked = enableMotionControls;
+            soundCheckbox.checked = enableSound;
+            difficultySelect.value = difficulty;
+        });
+        
+        saveSettingsBtn.addEventListener('click', () => {
+            enableMotionControls = motionControlCheckbox.checked;
+            enableSound = soundCheckbox.checked;
+            difficulty = difficultySelect.value;
+            
+            settingsPanel.classList.remove('active');
+            statusMessage.textContent = "Settings saved!";
+        });
+        
+        // Game mode selection
+        modeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                setGameMode(btn.dataset.mode);
+            });
+        });
+        
+        // Touch controls for mobile
+        gameCanvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (e.touches.length > 0 && !(cameraActive && enableMotionControls)) {
+                const touch = e.touches[0];
+                const rect = gameCanvas.getBoundingClientRect();
+                const touchX = touch.clientX - rect.left;
+                
+                // Update paddle position
+                paddleX = touchX - paddleWidth / 2;
+                
+                // Keep paddle within canvas
+                if (paddleX < 0) paddleX = 0;
+                if (paddleX + paddleWidth > gameCanvas.width) paddleX = gameCanvas.width - paddleWidth;
+            }
+        });
+        
+        // ======================
+        // INITIALIZE THE GAME
+        // ======================
+        
+        // Initialize and start the game
+        initBricks();
+        draw();
+        startCamera();
+        gameLoop();
+        updateHighScoresTable();
+    </script>
+</body>
+</html>
